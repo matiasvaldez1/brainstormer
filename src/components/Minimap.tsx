@@ -71,15 +71,37 @@ export function Minimap() {
       const canvasX = clickX / scale + bounds.minX;
       const canvasY = clickY / scale + bounds.minY;
 
-      // Center viewport on click position
+      // Center viewport on click position with animation
       const viewWidth = typeof window !== 'undefined' ? window.innerWidth : 1000;
       const viewHeight = typeof window !== 'undefined' ? window.innerHeight : 800;
-      const newX = -canvasX * viewport.zoom + viewWidth / 2;
-      const newY = -canvasY * viewport.zoom + viewHeight / 2;
+      const targetX = -canvasX * viewport.zoom + viewWidth / 2;
+      const targetY = -canvasY * viewport.zoom + viewHeight / 2;
 
-      setViewport({ x: newX, y: newY });
+      // Animate the transition
+      const startX = viewport.x;
+      const startY = viewport.y;
+      const duration = 300;
+      const startTime = Date.now();
+
+      const animate = () => {
+        const elapsed = Date.now() - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        // Ease out cubic
+        const eased = 1 - Math.pow(1 - progress, 3);
+
+        const currentX = startX + (targetX - startX) * eased;
+        const currentY = startY + (targetY - startY) * eased;
+
+        setViewport({ x: currentX, y: currentY });
+
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        }
+      };
+
+      requestAnimationFrame(animate);
     },
-    [scale, bounds, viewport.zoom, setViewport]
+    [scale, bounds, viewport.zoom, viewport.x, viewport.y, setViewport]
   );
 
   if (cards.length === 0 && textLabels.length === 0) {

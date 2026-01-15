@@ -20,6 +20,8 @@ interface BrainstormState {
   isDarkMode: boolean;
   isSelecting: boolean;
   selectionBox: { startX: number; startY: number; endX: number; endY: number } | null;
+  snapToGrid: boolean;
+  gridSize: number;
 }
 
 interface BrainstormActions {
@@ -80,6 +82,10 @@ interface BrainstormActions {
   // Dark mode
   toggleDarkMode: () => void;
 
+  // Grid snap
+  toggleSnapToGrid: () => void;
+  setGridSize: (size: number) => void;
+
   // Bulk actions
   addMultipleCards: (cards: Partial<IdeaCard>[]) => void;
   clearAll: () => void;
@@ -109,6 +115,8 @@ export const useBrainstormStore = create<BrainstormStore>()(
         isDarkMode: false,
         isSelecting: false,
         selectionBox: null,
+        snapToGrid: false,
+        gridSize: 20,
 
         // Card actions
         addCard: (card) => {
@@ -523,6 +531,15 @@ export const useBrainstormStore = create<BrainstormStore>()(
         // Dark mode
         toggleDarkMode: () => {
           set((state) => ({ isDarkMode: !state.isDarkMode }));
+        },
+
+        // Grid snap
+        toggleSnapToGrid: () => {
+          set((state) => ({ snapToGrid: !state.snapToGrid }));
+        },
+
+        setGridSize: (size) => {
+          set({ gridSize: size });
         },
 
         // Bulk actions

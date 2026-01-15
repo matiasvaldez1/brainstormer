@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/8bit/button';
 import { Input } from '@/components/ui/8bit/input';
 import { useBrainstormStore, useTemporalStore } from '@/lib/store';
-import { Plus, Trash2, ZoomIn, ZoomOut, RotateCcw, Sparkles, Type, Spline, Hand, MousePointer2, Undo2, Redo2, Search, Moon, Sun, Maximize, Group, Copy } from 'lucide-react';
+import { Plus, Trash2, ZoomIn, ZoomOut, RotateCcw, Sparkles, Type, Spline, Hand, MousePointer2, Undo2, Redo2, Search, Moon, Sun, Maximize, Group, Copy, Grid3X3 } from 'lucide-react';
 import { ExportButton } from './ExportButton';
 import { TemplatesDialog } from './TemplatesDialog';
 import { Toaster, toast } from 'sonner';
@@ -14,7 +14,8 @@ export function Toolbar() {
     addCard, addTextLabel, clearAll, viewport, setViewport, resetViewport, zoomToFit,
     cards, isConnecting, setIsConnecting, isPanMode, setIsPanMode,
     searchQuery, setSearchQuery, isDarkMode, toggleDarkMode,
-    selectedCardIds, deleteSelectedCards, duplicateSelectedCards, groupSelectedCards
+    selectedCardIds, deleteSelectedCards, duplicateSelectedCards, groupSelectedCards,
+    snapToGrid, toggleSnapToGrid
   } = useBrainstormStore();
   const { undo, redo, pastStates, futureStates } = useTemporalStore((state) => state);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -95,38 +96,40 @@ export function Toolbar() {
       </div>
 
       {/* Center - AI Generation Panel */}
-      <div className="flex items-center gap-2">
-        {showAIPanel ? (
-          <div className="flex items-center gap-2 bg-background p-2 border-2 border-foreground">
-            <Input
-              value={topic}
-              onChange={(e) => setTopic(e.target.value)}
-              placeholder="Enter a topic..."
-              className="w-64 retro text-xs"
-              onKeyDown={(e) => e.key === 'Enter' && handleGenerateIdeas()}
-            />
-            <Button
-              onClick={handleGenerateIdeas}
-              disabled={isGenerating || !topic.trim()}
-              size="sm"
-            >
-              {isGenerating ? 'Generating...' : 'Generate'}
+      {process.env.NEXT_PUBLIC_ENABLE_AI === 'true' && (
+        <div className="flex items-center gap-2">
+          {showAIPanel ? (
+            <div className="flex items-center gap-2 bg-background p-2 border-2 border-foreground">
+              <Input
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+                placeholder="Enter a topic..."
+                className="w-64 retro text-xs"
+                onKeyDown={(e) => e.key === 'Enter' && handleGenerateIdeas()}
+              />
+              <Button
+                onClick={handleGenerateIdeas}
+                disabled={isGenerating || !topic.trim()}
+                size="sm"
+              >
+                {isGenerating ? 'Generating...' : 'Generate'}
+              </Button>
+              <Button
+                onClick={() => setShowAIPanel(false)}
+                variant="ghost"
+                size="sm"
+              >
+                Cancel
+              </Button>
+            </div>
+          ) : (
+            <Button onClick={() => setShowAIPanel(true)} size="sm">
+              <Sparkles className="w-4 h-4 mr-1" />
+              AI Generate
             </Button>
-            <Button
-              onClick={() => setShowAIPanel(false)}
-              variant="ghost"
-              size="sm"
-            >
-              Cancel
-            </Button>
-          </div>
-        ) : (
-          <Button onClick={() => setShowAIPanel(true)} size="sm">
-            <Sparkles className="w-4 h-4 mr-1" />
-            AI Generate
-          </Button>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       {/* Right side - Tools */}
       <div className="flex items-center gap-2">
@@ -205,6 +208,15 @@ export function Toolbar() {
           </Button>
           <Button onClick={zoomToFit} variant="ghost" size="icon" title="Zoom to fit (F)">
             <Maximize className="w-4 h-4" />
+          </Button>
+          <Button
+            onClick={toggleSnapToGrid}
+            variant="ghost"
+            size="icon"
+            title="Snap to grid"
+            className={snapToGrid ? 'bg-muted' : ''}
+          >
+            <Grid3X3 className="w-4 h-4" />
           </Button>
         </div>
 

@@ -127,7 +127,8 @@ interface Connection {
 
 ## Environment Variables
 ```
-ANTHROPIC_API_KEY=sk-ant-...
+ANTHROPIC_API_KEY=sk-ant-...           # Required for AI features
+NEXT_PUBLIC_ENABLE_AI=true             # Set to 'true' to show AI buttons, 'false' to hide them
 ```
 
 ## Git Commit Style

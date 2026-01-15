@@ -33,7 +33,18 @@ export function Canvas() {
     selectCardsInBox,
     selectedCardIds,
     moveSelectedCards,
+    snapToGrid,
+    gridSize,
   } = useBrainstormStore();
+
+  // Helper to snap position to grid
+  const snapPosition = useCallback((x: number, y: number) => {
+    if (!snapToGrid) return { x, y };
+    return {
+      x: Math.round(x / gridSize) * gridSize,
+      y: Math.round(y / gridSize) * gridSize,
+    };
+  }, [snapToGrid, gridSize]);
 
   // Filter cards by search query
   const filteredCards = searchQuery
@@ -94,21 +105,54 @@ export function Canvas() {
     (event: DragEndEvent) => {
       const { active, delta } = event;
       const id = active.id as string;
+      const deltaX = delta.x / viewport.zoom;
+      const deltaY = delta.y / viewport.zoom;
 
       if (id.startsWith('text-')) {
         const labelId = id.replace('text-', '');
         const label = textLabels.find((l) => l.id === labelId);
         if (label) {
-          moveTextLabel(labelId, label.x + delta.x / viewport.zoom, label.y + delta.y / viewport.zoom);
+          const newPos = snapPosition(label.x + deltaX, label.y + deltaY);
+          moveTextLabel(labelId, newPos.x, newPos.y);
+        }
+      } else if (id.startsWith('group-')) {
+        // Handle group drag - move group and all its cards
+        const groupId = id.replace('group-', '');
+        const { updateCardGroup, cardGroups } = useBrainstormStore.getState();
+        const group = cardGroups.find((g) => g.id === groupId);
+        if (group) {
+          const newPos = snapPosition(group.x + deltaX, group.y + deltaY);
+          const snapDeltaX = newPos.x - group.x;
+          const snapDeltaY = newPos.y - group.y;
+          // Move the group
+          updateCardGroup(groupId, { x: newPos.x, y: newPos.y });
+          // Move all cards in the group by same delta
+          cards.filter((c) => c.groupId === groupId).forEach((card) => {
+            moveCard(card.id, card.x + snapDeltaX, card.y + snapDeltaY);
+          });
         }
       } else {
-        const card = cards.find((c) => c.id === id);
-        if (card) {
-          moveCard(id, card.x + delta.x / viewport.zoom, card.y + delta.y / viewport.zoom);
+        // Card drag - check if part of multi-selection
+        if (selectedCardIds.includes(id) && selectedCardIds.length > 1) {
+          // For multi-select, snap the first card and move all by that delta
+          const firstCard = cards.find((c) => c.id === selectedCardIds[0]);
+          if (firstCard) {
+            const newPos = snapPosition(firstCard.x + deltaX, firstCard.y + deltaY);
+            const snapDeltaX = newPos.x - firstCard.x;
+            const snapDeltaY = newPos.y - firstCard.y;
+            moveSelectedCards(snapDeltaX, snapDeltaY);
+          }
+        } else {
+          // Single card move with snap
+          const card = cards.find((c) => c.id === id);
+          if (card) {
+            const newPos = snapPosition(card.x + deltaX, card.y + deltaY);
+            moveCard(id, newPos.x, newPos.y);
+          }
         }
       }
     },
-    [cards, textLabels, moveCard, moveTextLabel, viewport.zoom]
+    [cards, textLabels, moveCard, moveTextLabel, viewport.zoom, selectedCardIds, moveSelectedCards, snapPosition]
   );
 
   // Lasso selection handlers (defined before handleMouseDown which uses them)
@@ -397,10 +441,20 @@ export function Canvas() {
         {Math.round(viewport.zoom * 100)}%
       </div>
 
-      {/* Connection mode indicator */}
+      {/* Connection mode indicator with step-by-step feedback */}
       {isConnecting && (
-        <div className="absolute top-20 left-1/2 -translate-x-1/2 retro text-xs bg-primary text-primary-foreground px-3 py-1 border-2 border-foreground">
-          Click cards to connect them
+        <div className="absolute top-20 left-1/2 -translate-x-1/2 retro text-xs bg-primary text-primary-foreground px-3 py-1.5 border-2 border-foreground flex items-center gap-2">
+          {useBrainstormStore.getState().pendingConnectionSource ? (
+            <>
+              <span className="w-2 h-2 bg-green-400 rounded-full animate-pulse" />
+              Now click target card (Esc to cancel)
+            </>
+          ) : (
+            <>
+              <span className="w-2 h-2 bg-white rounded-full" />
+              Click first card to start connection
+            </>
+          )}
         </div>
       )}
 

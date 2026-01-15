@@ -32,6 +32,7 @@ export function IdeaCard({ card }: IdeaCardProps) {
   const [showColors, setShowColors] = useState(false);
   const [showTextColors, setShowTextColors] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
+  const [resizeSize, setResizeSize] = useState<{ width: number; height: number } | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [isExpanding, setIsExpanding] = useState(false);
@@ -98,6 +99,7 @@ export function IdeaCard({ card }: IdeaCardProps) {
     e.stopPropagation();
     e.preventDefault();
     setIsResizing(true);
+    setResizeSize({ width: card.width || 256, height: card.height || 120 });
 
     const startX = e.clientX;
     const startY = e.clientY;
@@ -105,13 +107,17 @@ export function IdeaCard({ card }: IdeaCardProps) {
     const startHeight = card.height || 120;
 
     const handleMouseMove = (moveEvent: MouseEvent) => {
-      const newWidth = Math.max(180, startWidth + (moveEvent.clientX - startX));
-      const newHeight = Math.max(80, startHeight + (moveEvent.clientY - startY));
+      // Get current zoom level to compensate
+      const zoom = useBrainstormStore.getState().viewport.zoom;
+      const newWidth = Math.max(180, Math.round(startWidth + (moveEvent.clientX - startX) / zoom));
+      const newHeight = Math.max(80, Math.round(startHeight + (moveEvent.clientY - startY) / zoom));
+      setResizeSize({ width: newWidth, height: newHeight });
       updateCard(card.id, { width: newWidth, height: newHeight });
     };
 
     const handleMouseUp = () => {
       setIsResizing(false);
+      setResizeSize(null);
       document.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('mouseup', handleMouseUp);
     };
@@ -186,8 +192,8 @@ export function IdeaCard({ card }: IdeaCardProps) {
               )}
             </div>
 
-            {/* Action buttons */}
-            <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+            {/* Action buttons - visible on selection or hover */}
+            <div className={`flex gap-1 transition-opacity ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
               <button
                 onClick={(e) => {
                   e.stopPropagation();
@@ -198,21 +204,23 @@ export function IdeaCard({ card }: IdeaCardProps) {
               >
                 <Pencil className="w-3 h-3" />
               </button>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleExpand();
-                }}
-                className="p-1 hover:bg-black/10 rounded"
-                title="Expand with AI"
-                disabled={isExpanding}
-              >
-                {isExpanding ? (
-                  <Loader2 className="w-3 h-3 animate-spin" />
-                ) : (
-                  <Expand className="w-3 h-3" />
-                )}
-              </button>
+              {process.env.NEXT_PUBLIC_ENABLE_AI === 'true' && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleExpand();
+                  }}
+                  className="p-1 hover:bg-black/10 rounded"
+                  title="Expand with AI"
+                  disabled={isExpanding}
+                >
+                  {isExpanding ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Expand className="w-3 h-3" />
+                  )}
+                </button>
+              )}
               <button
                 onClick={(e) => {
                   e.stopPropagation();
@@ -344,13 +352,20 @@ export function IdeaCard({ card }: IdeaCardProps) {
           )}
         </div>
 
-        {/* Resize handle */}
+        {/* Resize handle - larger and more visible */}
         <div
-          className="absolute bottom-0 right-0 w-4 h-4 cursor-se-resize opacity-0 group-hover:opacity-100 transition-opacity"
+          className={`absolute bottom-0 right-0 w-6 h-6 cursor-se-resize transition-opacity ${isSelected ? 'opacity-70' : 'opacity-30 group-hover:opacity-70'}`}
           onMouseDown={handleResizeStart}
         >
-          <GripHorizontal className="w-3 h-3 rotate-[-45deg] text-foreground/50" />
+          <GripHorizontal className="w-4 h-4 rotate-[-45deg] text-foreground" />
         </div>
+
+        {/* Size indicator during resize */}
+        {isResizing && resizeSize && (
+          <div className="absolute -bottom-6 right-0 bg-foreground text-background text-[10px] px-1.5 py-0.5 rounded whitespace-nowrap">
+            {resizeSize.width} × {resizeSize.height}
+          </div>
+        )}
       </div>
 
       {/* Edit dialog */}

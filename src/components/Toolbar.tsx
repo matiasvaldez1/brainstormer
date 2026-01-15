@@ -4,12 +4,18 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/8bit/button';
 import { Input } from '@/components/ui/8bit/input';
 import { useBrainstormStore, useTemporalStore } from '@/lib/store';
-import { Plus, Trash2, ZoomIn, ZoomOut, RotateCcw, Sparkles, Type, Spline, Hand, MousePointer2, Undo2, Redo2, Search, Moon, Sun } from 'lucide-react';
+import { Plus, Trash2, ZoomIn, ZoomOut, RotateCcw, Sparkles, Type, Spline, Hand, MousePointer2, Undo2, Redo2, Search, Moon, Sun, Maximize, Group, Copy } from 'lucide-react';
 import { ExportButton } from './ExportButton';
 import { TemplatesDialog } from './TemplatesDialog';
+import { Toaster, toast } from 'sonner';
 
 export function Toolbar() {
-  const { addCard, addTextLabel, clearAll, viewport, setViewport, resetViewport, cards, isConnecting, setIsConnecting, isPanMode, setIsPanMode, searchQuery, setSearchQuery, isDarkMode, toggleDarkMode } = useBrainstormStore();
+  const {
+    addCard, addTextLabel, clearAll, viewport, setViewport, resetViewport, zoomToFit,
+    cards, isConnecting, setIsConnecting, isPanMode, setIsPanMode,
+    searchQuery, setSearchQuery, isDarkMode, toggleDarkMode,
+    selectedCardIds, deleteSelectedCards, duplicateSelectedCards, groupSelectedCards
+  } = useBrainstormStore();
   const { undo, redo, pastStates, futureStates } = useTemporalStore((state) => state);
   const [isGenerating, setIsGenerating] = useState(false);
   const [topic, setTopic] = useState('');
@@ -69,11 +75,13 @@ export function Toolbar() {
             y: centerY + Math.sin(angleStep * index - Math.PI / 2) * radius - 60,
           }))
         );
+        toast.success(`Generated ${data.ideas.length} ideas!`);
       }
       setTopic('');
       setShowAIPanel(false);
     } catch (error) {
       console.error('Error generating ideas:', error);
+      toast.error('Failed to generate ideas. Check your API key.');
     } finally {
       setIsGenerating(false);
     }
@@ -192,10 +200,56 @@ export function Toolbar() {
           <Button onClick={handleZoomIn} variant="ghost" size="icon" title="Zoom in">
             <ZoomIn className="w-4 h-4" />
           </Button>
-          <Button onClick={resetViewport} variant="ghost" size="icon" title="Reset view">
+          <Button onClick={resetViewport} variant="ghost" size="icon" title="Reset view (R)">
             <RotateCcw className="w-4 h-4" />
           </Button>
+          <Button onClick={zoomToFit} variant="ghost" size="icon" title="Zoom to fit (F)">
+            <Maximize className="w-4 h-4" />
+          </Button>
         </div>
+
+        {/* Selection actions */}
+        {selectedCardIds.length > 0 && (
+          <div className="flex items-center border-2 border-foreground bg-background">
+            <Button
+              onClick={() => {
+                duplicateSelectedCards();
+                toast.success(`Duplicated ${selectedCardIds.length} card(s)`);
+              }}
+              variant="ghost"
+              size="icon"
+              title="Duplicate selected (Ctrl+D)"
+            >
+              <Copy className="w-4 h-4" />
+            </Button>
+            {selectedCardIds.length >= 2 && (
+              <Button
+                onClick={() => {
+                  groupSelectedCards();
+                  toast.success('Cards grouped!');
+                }}
+                variant="ghost"
+                size="icon"
+                title="Group selected (Ctrl+G)"
+              >
+                <Group className="w-4 h-4" />
+              </Button>
+            )}
+            <Button
+              onClick={() => {
+                const count = selectedCardIds.length;
+                deleteSelectedCards();
+                toast.success(`Deleted ${count} card(s)`);
+              }}
+              variant="ghost"
+              size="icon"
+              title="Delete selected"
+              className="text-red-600"
+            >
+              <Trash2 className="w-4 h-4" />
+            </Button>
+          </div>
+        )}
 
         {/* Search */}
         {showSearch ? (
@@ -229,11 +283,12 @@ export function Toolbar() {
 
         <ExportButton />
 
-        {cards.length > 0 && (
+        {cards.length > 0 && selectedCardIds.length === 0 && (
           <Button
             onClick={() => {
               if (confirm('Are you sure you want to clear all cards?')) {
                 clearAll();
+                toast.success('Canvas cleared');
               }
             }}
             variant="destructive"
@@ -244,6 +299,8 @@ export function Toolbar() {
           </Button>
         )}
       </div>
+
+      <Toaster position="bottom-center" richColors />
     </div>
   );
 }

@@ -134,3 +134,10 @@ ANTHROPIC_API_KEY=sk-ant-...
 - all lowercase
 - single line max
 - no co-authored-by or mentions of ai tools
+
+## Documentation
+see `docs/` folder for detailed documentation:
+- [architecture.md](docs/architecture.md) - system design and data flow
+- [components.md](docs/components.md) - component reference
+- [store.md](docs/store.md) - zustand state management
+- [keyboard-shortcuts.md](docs/keyboard-shortcuts.md) - all shortcuts

@@ -11,6 +11,19 @@ export interface IdeaCard {
   tags: string[];
   isAIGenerated: boolean;
   parentId?: string;
+  groupId?: string;
+  createdAt: number;
+}
+
+export interface CardGroup {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  color: string;
+  isCollapsed: boolean;
   createdAt: number;
 }
 

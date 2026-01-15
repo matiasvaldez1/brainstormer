@@ -7,15 +7,20 @@ export function useKeyboardShortcuts() {
   const {
     addCard,
     addTextLabel,
-    deleteCard,
-    deleteTextLabel,
-    selectedCardId,
+    deleteSelectedCards,
+    duplicateSelectedCards,
+    selectedCardIds,
+    selectAll,
+    clearSelection,
+    moveSelectedCards,
+    groupSelectedCards,
     setIsConnecting,
     isConnecting,
     isPanMode,
     setIsPanMode,
     viewport,
     resetViewport,
+    zoomToFit,
     cards,
     textLabels,
   } = useBrainstormStore();
@@ -72,13 +77,51 @@ export function useKeyboardShortcuts() {
       }
 
       // Delete or Backspace - Delete selected
-      if ((key === 'delete' || key === 'backspace') && selectedCardId) {
+      if ((key === 'delete' || key === 'backspace') && selectedCardIds.length > 0) {
         e.preventDefault();
-        // Check if it's a card
-        const card = cards.find((c) => c.id === selectedCardId);
-        if (card) {
-          deleteCard(selectedCardId);
+        deleteSelectedCards();
+      }
+
+      // Ctrl/Cmd + A - Select all
+      if (key === 'a' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        selectAll();
+      }
+
+      // Ctrl/Cmd + D - Duplicate selected
+      if (key === 'd' && (e.ctrlKey || e.metaKey) && selectedCardIds.length > 0) {
+        e.preventDefault();
+        duplicateSelectedCards();
+      }
+
+      // Ctrl/Cmd + G - Group selected
+      if (key === 'g' && (e.ctrlKey || e.metaKey) && !e.shiftKey && selectedCardIds.length >= 2) {
+        e.preventDefault();
+        groupSelectedCards();
+      }
+
+      // Arrow keys - Move selected cards
+      if (selectedCardIds.length > 0 && !e.ctrlKey && !e.metaKey) {
+        const step = e.shiftKey ? 50 : 10;
+        if (key === 'arrowup') {
+          e.preventDefault();
+          moveSelectedCards(0, -step);
+        } else if (key === 'arrowdown') {
+          e.preventDefault();
+          moveSelectedCards(0, step);
+        } else if (key === 'arrowleft') {
+          e.preventDefault();
+          moveSelectedCards(-step, 0);
+        } else if (key === 'arrowright') {
+          e.preventDefault();
+          moveSelectedCards(step, 0);
         }
+      }
+
+      // F - Zoom to fit
+      if (key === 'f' && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        zoomToFit();
       }
 
       // Escape - Cancel connection mode or deselect
@@ -87,7 +130,7 @@ export function useKeyboardShortcuts() {
         if (isConnecting) {
           setIsConnecting(false);
         } else {
-          useBrainstormStore.getState().selectCard(null);
+          clearSelection();
           useBrainstormStore.getState().setPendingConnectionSource(null);
         }
       }
@@ -119,14 +162,20 @@ export function useKeyboardShortcuts() {
     [
       addCard,
       addTextLabel,
-      deleteCard,
-      selectedCardId,
+      deleteSelectedCards,
+      duplicateSelectedCards,
+      selectedCardIds,
+      selectAll,
+      clearSelection,
+      moveSelectedCards,
+      groupSelectedCards,
       setIsConnecting,
       isConnecting,
       isPanMode,
       setIsPanMode,
       viewport,
       resetViewport,
+      zoomToFit,
       cards,
       undo,
       redo,

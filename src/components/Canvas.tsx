@@ -6,22 +6,33 @@ import { useBrainstormStore } from '@/lib/store';
 import { IdeaCard } from './IdeaCard';
 import { TextLabel } from './TextLabel';
 import { ConnectionLines } from './ConnectionLines';
+import { Minimap } from './Minimap';
+import { CardGroup } from './CardGroup';
 
 export function Canvas() {
   const containerRef = useRef<HTMLDivElement>(null);
   const {
     cards,
     textLabels,
+    cardGroups,
     viewport,
     setViewport,
     moveCard,
     moveTextLabel,
     addCard,
     selectCard,
+    clearSelection,
     isConnecting,
     isPanMode,
     searchQuery,
     isDarkMode,
+    isSelecting,
+    selectionBox,
+    setIsSelecting,
+    setSelectionBox,
+    selectCardsInBox,
+    selectedCardIds,
+    moveSelectedCards,
   } = useBrainstormStore();
 
   // Filter cards by search query
@@ -100,6 +111,62 @@ export function Canvas() {
     [cards, textLabels, moveCard, moveTextLabel, viewport.zoom]
   );
 
+  // Lasso selection handlers (defined before handleMouseDown which uses them)
+  const handleSelectionStart = useCallback(
+    (e: React.MouseEvent) => {
+      // Only start selection on left click without modifiers on canvas background
+      if (
+        e.button === 0 &&
+        !e.altKey &&
+        !isPanMode &&
+        !isConnecting &&
+        (e.target === containerRef.current || (e.target as HTMLElement).classList.contains('canvas-bg'))
+      ) {
+        const rect = containerRef.current?.getBoundingClientRect();
+        if (rect) {
+          setIsSelecting(true);
+          setSelectionBox({
+            startX: e.clientX - rect.left,
+            startY: e.clientY - rect.top,
+            endX: e.clientX - rect.left,
+            endY: e.clientY - rect.top,
+          });
+        }
+      }
+    },
+    [isPanMode, isConnecting, setIsSelecting, setSelectionBox]
+  );
+
+  const handleSelectionMove = useCallback(
+    (e: React.MouseEvent) => {
+      if (isSelecting && selectionBox) {
+        const rect = containerRef.current?.getBoundingClientRect();
+        if (rect) {
+          setSelectionBox({
+            ...selectionBox,
+            endX: e.clientX - rect.left,
+            endY: e.clientY - rect.top,
+          });
+        }
+      }
+    },
+    [isSelecting, selectionBox, setSelectionBox]
+  );
+
+  const handleSelectionEnd = useCallback(() => {
+    if (isSelecting && selectionBox) {
+      const width = Math.abs(selectionBox.endX - selectionBox.startX);
+      const height = Math.abs(selectionBox.endY - selectionBox.startY);
+      // Only select if the box is bigger than 10px
+      if (width > 10 || height > 10) {
+        selectCardsInBox();
+      } else {
+        setIsSelecting(false);
+        setSelectionBox(null);
+      }
+    }
+  }, [isSelecting, selectionBox, selectCardsInBox, setIsSelecting, setSelectionBox]);
+
   // Handle panning - supports: pan mode, middle-click, alt+left-click, right-click, space+left-click
   const handleMouseDown = useCallback(
     (e: React.MouseEvent) => {
@@ -114,9 +181,12 @@ export function Canvas() {
         setIsPanning(true);
         setStartPan({ x: e.clientX - viewport.x, y: e.clientY - viewport.y });
         e.preventDefault();
+      } else {
+        // Start lasso selection
+        handleSelectionStart(e);
       }
     },
-    [viewport, spacePressed, isPanMode]
+    [viewport, spacePressed, isPanMode, handleSelectionStart]
   );
 
   // Prevent context menu on right-click
@@ -131,14 +201,19 @@ export function Canvas() {
           x: e.clientX - startPan.x,
           y: e.clientY - startPan.y,
         });
+      } else if (isSelecting) {
+        handleSelectionMove(e);
       }
     },
-    [isPanning, startPan, setViewport]
+    [isPanning, startPan, setViewport, isSelecting, handleSelectionMove]
   );
 
   const handleMouseUp = useCallback(() => {
     setIsPanning(false);
-  }, []);
+    if (isSelecting) {
+      handleSelectionEnd();
+    }
+  }, [isSelecting, handleSelectionEnd]);
 
   // Handle zoom towards cursor
   const handleWheel = useCallback(
@@ -247,10 +322,12 @@ export function Canvas() {
   const handleCanvasClick = useCallback(
     (e: React.MouseEvent) => {
       if (e.target === containerRef.current || (e.target as HTMLElement).classList.contains('canvas-bg')) {
-        selectCard(null);
+        if (!isSelecting) {
+          clearSelection();
+        }
       }
     },
-    [selectCard]
+    [clearSelection, isSelecting]
   );
 
   return (
@@ -295,6 +372,11 @@ export function Canvas() {
             transformOrigin: '0 0',
           }}
         >
+          {/* Card groups - render behind cards */}
+          {cardGroups.map((group) => (
+            <CardGroup key={group.id} group={group} />
+          ))}
+
           {/* Text labels */}
           {textLabels.map((label) => (
             <TextLabel key={label.id} label={label} />
@@ -306,6 +388,9 @@ export function Canvas() {
           ))}
         </div>
       </DndContext>
+
+      {/* Minimap */}
+      <Minimap />
 
       {/* Zoom indicator */}
       <div className="absolute bottom-4 right-4 retro text-[10px] bg-background/80 px-2 py-1 border-2 border-foreground">
@@ -326,6 +411,26 @@ export function Canvas() {
             <p className="text-sm text-muted-foreground mb-2">Double-click to add an idea</p>
             <p className="text-[10px] text-muted-foreground">Alt + drag or middle-click to pan</p>
           </div>
+        </div>
+      )}
+
+      {/* Selection box */}
+      {isSelecting && selectionBox && (
+        <div
+          className="absolute border-2 border-primary bg-primary/10 pointer-events-none"
+          style={{
+            left: Math.min(selectionBox.startX, selectionBox.endX),
+            top: Math.min(selectionBox.startY, selectionBox.endY),
+            width: Math.abs(selectionBox.endX - selectionBox.startX),
+            height: Math.abs(selectionBox.endY - selectionBox.startY),
+          }}
+        />
+      )}
+
+      {/* Multi-select indicator */}
+      {selectedCardIds.length > 1 && (
+        <div className="absolute bottom-4 left-4 retro text-[10px] bg-primary text-primary-foreground px-2 py-1 border-2 border-foreground">
+          {selectedCardIds.length} cards selected
         </div>
       )}
     </div>

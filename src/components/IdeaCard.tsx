@@ -5,9 +5,10 @@ import { CSS } from '@dnd-kit/utilities';
 import { IdeaCard as IdeaCardType, CARD_COLORS, TEXT_COLORS } from '@/types';
 import { useBrainstormStore } from '@/lib/store';
 import { Badge } from '@/components/ui/8bit/badge';
-import { Sparkles, X, Palette, Type, GripHorizontal, Pencil, Copy } from 'lucide-react';
+import { Sparkles, X, Palette, Type, GripHorizontal, Pencil, Copy, Expand, Loader2 } from 'lucide-react';
 import { useState, useCallback } from 'react';
 import { CardEditDialog } from './CardEditDialog';
+import { toast } from 'sonner';
 
 interface IdeaCardProps {
   card: IdeaCardType;
@@ -15,11 +16,13 @@ interface IdeaCardProps {
 
 export function IdeaCard({ card }: IdeaCardProps) {
   const {
-    selectedCardId,
+    selectedCardIds,
     selectCard,
+    toggleCardSelection,
     updateCard,
     deleteCard,
     duplicateCard,
+    addMultipleCards,
     isConnecting,
     pendingConnectionSource,
     setPendingConnectionSource,
@@ -31,7 +34,49 @@ export function IdeaCard({ card }: IdeaCardProps) {
   const [isResizing, setIsResizing] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
-  const isSelected = selectedCardId === card.id;
+  const [isExpanding, setIsExpanding] = useState(false);
+  const isSelected = selectedCardIds.includes(card.id);
+
+  const handleExpand = useCallback(async () => {
+    setIsExpanding(true);
+    try {
+      const response = await fetch('/api/ai/expand', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: card.title, description: card.description }),
+      });
+
+      if (!response.ok) throw new Error('Failed to expand');
+
+      const data = await response.json();
+      if (data.ideas && Array.isArray(data.ideas)) {
+        // Position sub-ideas in a semi-circle below the card
+        const startAngle = Math.PI / 6;
+        const endAngle = Math.PI * 5 / 6;
+        const radius = 250;
+        const angleStep = (endAngle - startAngle) / (data.ideas.length - 1);
+
+        addMultipleCards(
+          data.ideas.map((idea: { title: string; description: string }, index: number) => ({
+            title: idea.title,
+            description: idea.description,
+            isAIGenerated: true,
+            parentId: card.id,
+            x: card.x + (card.width || 256) / 2 + Math.cos(startAngle + angleStep * index) * radius - 128,
+            y: card.y + (card.height || 120) + Math.sin(startAngle + angleStep * index) * radius,
+          }))
+        );
+
+        // Add connections from parent to children
+        toast.success(`Expanded into ${data.ideas.length} sub-ideas!`);
+      }
+    } catch (error) {
+      console.error('Expand error:', error);
+      toast.error('Failed to expand idea');
+    } finally {
+      setIsExpanding(false);
+    }
+  }, [card, addMultipleCards]);
   const isPendingSource = pendingConnectionSource === card.id;
 
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
@@ -94,6 +139,9 @@ export function IdeaCard({ card }: IdeaCardProps) {
             setPendingConnectionSource(null);
             setIsConnecting(false);
           }
+        } else if (e.shiftKey || e.ctrlKey || e.metaKey) {
+          // Multi-select with Shift/Ctrl/Cmd
+          toggleCardSelection(card.id);
         } else {
           selectCard(card.id);
         }
@@ -149,6 +197,21 @@ export function IdeaCard({ card }: IdeaCardProps) {
                 title="Edit card"
               >
                 <Pencil className="w-3 h-3" />
+              </button>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleExpand();
+                }}
+                className="p-1 hover:bg-black/10 rounded"
+                title="Expand with AI"
+                disabled={isExpanding}
+              >
+                {isExpanding ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <Expand className="w-3 h-3" />
+                )}
               </button>
               <button
                 onClick={(e) => {
